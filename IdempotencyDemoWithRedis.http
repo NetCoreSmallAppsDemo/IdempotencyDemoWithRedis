@@ -1,0 +1,13 @@
+@IdempotencyDemoWithRedis_HostAddress = http://localhost:5112
+
+#if (EnableOpenAPI)
+GET {{IdempotencyDemoWithRedis_HostAddress}}/openapi/v1.json
+Accept: application/json
+
+###
+#endif
+
+GET {{IdempotencyDemoWithRedis_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
