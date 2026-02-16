@@ -1,4 +1,56 @@
-﻿curl -X POST https://localhost:xxxx/test \
--H "X-Idempotency-Key: abc123" \
--H "Content-Type: application/json" \
--d "\"volkan\""
+﻿curl.exe -X POST "https://localhost:7127/api/Order" `
+-H "X-Idempotency-Key: abc12345678" `
+-H "Content-Type: application/json" `
+-d '{ "productName": "folk", "price": 12345 }'
+
+
+--------------------------------------------------
+
+$body = @{
+    productName = "folk"
+    price       = 12345
+} | ConvertTo-Json
+
+$headers = @{
+    "X-Idempotency-Key" = "abc123456891"
+    "Content-Type"      = "application/json"
+}
+
+$uri = "https://localhost:7127/api/Order"
+
+# 1. Job
+$job1 = Start-Job -ScriptBlock {
+    param($uri, $headers, $body)
+    Invoke-RestMethod -Method POST -Uri $uri -Headers $headers -Body $body
+} -ArgumentList $uri, $headers, $body
+
+# 2. Job
+$job2 = Start-Job -ScriptBlock {
+    param($uri, $headers, $body)
+    Invoke-RestMethod -Method POST -Uri $uri -Headers $headers -Body $body
+} -ArgumentList $uri, $headers, $body
+
+# Sonuçları bekle
+Wait-Job $job1, $job2
+
+Receive-Job $job1
+Receive-Job $job2
+
+-----------------------------------------------------------
+
+1..5 | ForEach-Object {
+    Start-Job {
+        Invoke-RestMethod `
+        -Method POST `
+        -Uri "https://localhost:7127/api/Order" `
+        -Headers @{ 
+            "X-Idempotency-Key" = "abc1234569"
+            "Content-Type" = "application/json"
+        } `
+        -Body (@{ productName="folk"; price=12345 } | ConvertTo-Json)
+    }
+} | Wait-Job | Receive-Job
+
+# Sonuçları bekle
+ 
+ 

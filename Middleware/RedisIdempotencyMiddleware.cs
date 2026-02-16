@@ -1,4 +1,5 @@
-﻿using System.Net;
+﻿using System.Diagnostics;
+using System.Net;
 
 namespace IdempotencyDemoWithRedis.Middleware
 {
@@ -17,12 +18,19 @@ namespace IdempotencyDemoWithRedis.Middleware
         public async Task InvokeAsync(HttpContext context,
                                      IRedisIdempotencyStore store)
         {
+
             if (!HttpMethods.IsPost(context.Request.Method) ||
                 !context.Request.Headers.TryGetValue("X-Idempotency-Key", out var key))
             {
                 await _requestDelegate(context);
                 return;
             }
+
+
+            var requestId = context.TraceIdentifier;
+            var activityId = Activity.Current?.Id;
+            var traceId = Activity.Current?.TraceId;
+
 
             var idempotencyKey = key;
 
@@ -38,8 +46,8 @@ namespace IdempotencyDemoWithRedis.Middleware
 
             // 2 Lock al
             var lockValue = await store.AcquireAsyncLockWithLua(
-     idempotencyKey,
-     TimeSpan.FromSeconds(10));
+                                        idempotencyKey,
+                                        TimeSpan.FromSeconds(10));
 
             if (lockValue is null)
             {
