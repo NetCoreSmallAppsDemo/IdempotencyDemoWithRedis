@@ -28,6 +28,24 @@ namespace IdempotencyDemoWithRedis
 
         }
 
+        /// <summary>
+        ///    Lua script ile atomik yaparız.
+        /// </summary>
+        /// <param name="key"></param>
+        /// <param name="expiry"></param>
+        /// <returns></returns>
+        public async Task<string> AcquireAsyncLockWithLua(string key, TimeSpan expiry)
+        {
+            var lockKey = $"lock:{key}";
+            var lockValue = Guid.NewGuid().ToString();
+
+            var acquired = await _db.StringSetAsync
+                (lockKey, lockValue, expiry, When.NotExists
+                );
+
+            return acquired ? lockValue : null;
+        }
+
         public async Task<string>? GetAsync(string key)
         {
             return await _db.StringGetAsync(key, CommandFlags.None);
@@ -41,6 +59,25 @@ namespace IdempotencyDemoWithRedis
         public async Task SetAsync(string key, string value, TimeSpan ttl)
         {
             await _db.StringSetAsync(key, value, ttl);
+        }
+
+        // Lua script
+        private const string UnlockScript = @"
+                                             if redis.call('GET', KEYS[1]) == ARGV[1] then
+                                                return redis.call('DEL', KEYS[1])
+                                                else
+                                                return 0
+                                             end";
+
+       
+        public async Task ReleaseLockAsyncWithLua(string key, string lockValue)
+        {
+            var lockKey = $"lock:{key}";
+
+            await _db.ScriptEvaluateAsync(
+                UnlockScript,
+                new RedisKey[] { lockKey },
+                new RedisValue[] { lockValue });
         }
     }
 }

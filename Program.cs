@@ -1,4 +1,5 @@
 
+using IdempotencyDemoWithRedis.Middleware;
 using Microsoft.AspNetCore.Mvc;
 using Scalar.AspNetCore;
 using StackExchange.Redis;
@@ -29,7 +30,8 @@ namespace IdempotencyDemoWithRedis
             // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
             builder.Services.AddOpenApi();
 
-            builder.Services.AddSingleton<IConnectionMultiplexer>(ConnectionMultiplexer.Connect("localhost://7127"));
+            builder.Services.AddSingleton<IRedisIdempotencyStore, RedisIdempotencyStore>();
+            builder.Services.AddSingleton<IConnectionMultiplexer>(ConnectionMultiplexer.Connect("localhost:6380"));
             
 
             var app = builder.Build();
@@ -38,8 +40,13 @@ namespace IdempotencyDemoWithRedis
             if (app.Environment.IsDevelopment())
             {
                 app.MapOpenApi();
-                app.MapScalarApiReference();
+                app.MapScalarApiReference(opt =>
+                {
+                    opt.WithDarkMode(true);
+                });
             }
+
+            app.UseMiddleware<RedisIdempotencyMiddleware>();
 
             app.UseHttpsRedirection();
 
